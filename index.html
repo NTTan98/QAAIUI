@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>UI Test Runner</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      color: #444;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 100px;
+      padding: 10px;
+      margin-bottom: 10px;
+      font-family: monospace;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    button {
+      background: #4a67e8;
+      color: white;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #3b55c9;
+    }
+
+    .result {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .result.show {
+      display: block;
+    }
+
+    .result.success {
+      border-left: 5px solid #4caf50;
+      background: #e8f5e9;
+    }
+
+    .result.error {
+      border-left: 5px solid #f44336;
+      background: #ffebee;
+    }
+
+    #resultContent h4 {
+      margin-top: 16px;
+      color: #444;
+    }
+
+    .case-box {
+      margin: 10px 0;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    .exec-box {
+      margin: 10px 0;
+      padding: 10px;
+      border-left: 4px solid #667eea;
+      background: #f9f9f9;
+      border-radius: 6px;
+    }
+
+    .exec-box code {
+      font-family: monospace;
+      background: #eee;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    details {
+      margin-top: 5px;
+      margin-bottom: 5px;
+    }
+
+    img.screenshot {
+      max-width: 400px;
+      margin-top: 5px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <h1>🧪 UI Test Runner</h1>
+  
+  <textarea id="featureInput" placeholder="Nhập feature_description..."></textarea>
+  <br>
+  <button onclick="runTest()">▶ Run Test</button>
+
+  <div id="result" class="result">
+    <h3 id="resultTitle"></h3>
+    <div id="resultContent"></div>
+  </div>
+
+  <script>
+    async function runTest() {
+      const featureDesc = document.getElementById('featureInput').value.trim();
+      if (!featureDesc) {
+        alert('Vui lòng nhập feature_description');
+        return;
+      }
+
+      showResult('⏳ Đang chạy test...', 'Đang chạy...', false);
+
+      try {
+        const response = await fetch('https://qaai-production.up.railway.app/run-tests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ feature_description: featureDesc })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || 'Request failed');
+        }
+
+        showResult(renderTestResult(result), '✅ Test thành công!', false);
+
+      } catch (err) {
+        showResult(err.message, '❌ Lỗi khi chạy test', true);
+      }
+    }
+
+    function renderTestResult(result) {
+      let html = "";
+
+      // Thông tin chung
+      html += `<h4>🆔 Task ID: ${result.task_id}</h4>`;
+      html += `<p><b>Status:</b> ${result.status} | <b>Time:</b> ${result.timestamp}</p>`;
+
+      // Generated Cases
+      if (result.generated_cases) {
+        html += `<h4>🧩 Generated Test Cases</h4>`;
+        result.generated_cases.forEach((tc, i) => {
+          html += `<div class="case-box">`;
+          html += `<b>${i + 1}. ${tc.title || "Untitled"}</b><br>`;
+          html += `<i>Expected:</i> ${tc.expected_result}<br>`;
+          html += `<ul>`;
+          (tc.steps || []).forEach(step => {
+            html += `<li><code>${step.action}</code> → ${step.selector || step.url || step.value || ""}</li>`;
+          });
+          html += `</ul>`;
+          html += `</div>`;
+        });
+      }
+
+      // Execution Results
+      if (result.execution_results) {
+        html += `<h4>📊 Execution Results</h4>`;
+        result.execution_results.forEach((r, i) => {
+          html += `<div class="exec-box">`;
+          html += `<b>Result ${i + 1}</b><br>`;
+          html += `<p><b>Expected:</b> ${r.expected}</p>`;
+          html += `<p><b>Actual:</b> ${r.actual}</p>`;
+          
+          if (r.logs) {
+            html += `<details><summary>📜 Logs</summary><ul>`;
+            r.logs.forEach(l => {
+              html += `<li><code>${l}</code></li>`;
+            });
+            html += `</ul></details>`;
+          }
+
+          if (r.screenshot) {
+            html += `<p>🖼 Screenshot:</p><img class="screenshot" src="data:image/png;base64,${r.screenshot}">`;
+          }
+
+          html += `</div>`;
+        });
+      }
+
+      return html;
+    }
+
+    function showResult(content, title = '📊 Kết Quả', isError = false) {
+      const resultDiv = document.getElementById('result');
+      const titleEl = document.getElementById('resultTitle');
+      const contentEl = document.getElementById('resultContent');
+      
+      titleEl.textContent = title;
+      contentEl.innerHTML = content;
+      
+      resultDiv.className = 'result show ' + (isError ? 'error' : 'success');
+    }
+  </script>
+</body>
+</html>
